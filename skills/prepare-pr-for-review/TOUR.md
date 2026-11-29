@@ -18,8 +18,8 @@ Read the whole diff, then answer three questions in a sentence each:
 3. In what order do the pieces build on each other?
 
 The answers become Start here, and the order becomes the steps. A change that makes nothing happen on its own (a
-rename, wiring, a value passed along, wording) is not a step: it goes in the skim list, unless **Caller first** under
-Order makes the wiring a step.
+rename, wiring, a value passed along, wording) is not a step: it goes in the skim list, unless **Caller first** or
+**Shown first** under Order makes it a step.
 
 ## Shape
 
@@ -30,7 +30,7 @@ Order makes the wiring a step.
 3. **Before you approve**, no `file`, at most 100 words plus the skim list:
    - what changes for live pages or saved data the moment this merges, with the step that showed it;
    - the choices the reviewer needs to agree with;
-   - the steps no test covers;
+   - the steps no test covers, and on each Risk step the change after merge that no test covers;
    - **Skim:** every file in the review list that got no step, grouped by why it changed: one bullet per reason, the
      reason first, then its files, each once, under its main reason. The review list is the last "Left for the
      reviewer" printout in SKILL.md, after the repeats were passed to the script. Name a file by the shortest end of
@@ -43,8 +43,8 @@ Order makes the wiring a step.
 Steps are numbered as the card counts them, so Start here is step 1.
 
 With more than 10 steps, merge steps that tell one piece of the story and move steps that make nothing happen on their
-own to the skim list, keeping the wiring steps **Caller first** needs. If more than 10 remain, keep them and say in
-your report to the user that the pull request does too much. Never drop behavior or a risk to fit.
+own to the skim list, keeping the steps **Caller first** and **Shown first** need. If more than 10 remain, keep them
+and say in your report to the user that the pull request does too much. Never drop behavior or a risk to fit.
 
 Words are whitespace-separated tokens.
 
@@ -64,15 +64,16 @@ it matters, in that order:
 3. **The catch**, when there is one: what would go wrong if this were wrong ("If this picked the wrong banner, the menu
    would cover its text."), or, on a Risk step, what changes for live pages or saved data after merge.
 
-Then "Tested in `<test file>`." when a test checks what the step describes; a test edited only to follow a rename
-doesn't count.
+Then "Tested in `<test file>`.", naming the file with a test that would fail if what the step says stopped being
+true; a test edited only to follow a rename doesn't count. Leave the line out when no test does. When the test covers
+only part of the step, the step says which part it leaves out: "No test covers the removal."
 
 - `description`: at most 60 words including the "Tested in" line, in paragraphs of one or two sentences with a blank
   line between them.
 - `title`: at most six plain words saying what happens ("Old saves are refused"). It labels the step's dot.
 - **Plain words:** use everyday words and short sentences. Say what a thing is before its code name, as in "the big
-  banner at the top of the page (`Hero`)", and give a code name only when the reader needs it to find something.
-  Swap every technical term for what it means:
+  banner at the top of the page (`Hero`)", and give a code name only when the reader needs it to find something or it
+  is on the step's line and the step is about it. Swap every technical term for what it means:
 
   | Technical                                 | Plain                                     |
   | ----------------------------------------- | ----------------------------------------- |
@@ -81,6 +82,14 @@ doesn't count.
   | sorts by `_order`                         | uses the order the shop owner set         |
   | idempotent                                | safe to run twice                         |
 
+- **One name:** give each thing the tour comes back to one plain name, such as "the answer" for what the server sends
+  back. Explain the name where it first appears, use it for that thing in every later step, and use it for nothing
+  else.
+- **One example:** when a step is about order or timing (what shows while something loads, what is left after a
+  removal, two things at once), tell it with one small example, and reuse that example in the later steps about the
+  same moment: "The cart holds a Tee and a Mug, and the shopper removes the Tee."
+- **Off the line:** when a step says something about code that is neither on its line nor shown by an earlier step, it
+  says where that code is: "four lines up", "in code this change does not touch".
 - **Only what helps judge the change:** every sentence places the reader, says what happens, says why, or says what
   could go wrong. Cut any other, such as a one-pixel tolerance or a CSS value.
 - **Risk:** start the title with "Risk:", which the six words don't count, when after merge something that already
@@ -100,11 +109,21 @@ doesn't count.
   showed the caller, or this step names it. A new function's first step lands on its declaration. When a wiring line
   (a hook list, a route, the only call site) is the one place that shows what runs new code, that line is a step,
   before the function.
+- **Shown first:** when two or more steps talk about something the reviewer cannot see on their lines (a server's
+  answer, a saved record, a setting), a step before them lands on a line of the diff that shows what it holds, in a
+  file from the review list, even when that line changed little or not at all. When no such line shows it, the step
+  that first names it says what it holds and where to read it.
 - One fix or feature is one part of the tour. A part the others rely on comes first, then the parts with Risk steps,
   while the reviewer is fresh. The first sentence of a new part moves on and places the reader at once: "Now the chart:
   we're in its labels, the dates along the bottom."
+- **What changed first:** after any step **Caller first** or **Shown first** puts ahead, a part opens with the steps
+  that show what the people affected now see or get, on the lines that decide it. Code that keeps this right in a
+  special moment (while something loads, after a failure, for old data) comes after them, and its first step says why
+  the change needs it: "Names now come from the server's answer, so a moment without an answer would show the old
+  name."
 - Inside a part: the rule first, then the places that use it, then the docs.
-- Inside a part, consecutive steps in the same file go top to bottom, so the reviewer scrolls down, never back up.
+- Inside a part, consecutive steps in the same file go top to bottom, so the reviewer scrolls down, never back up,
+  unless **Shown first** or **What changed first** puts a lower line earlier.
 
 ## An example
 
@@ -146,8 +165,21 @@ comment" in the [PR Tour README](https://github.com/GhaythFuad/pr-tour#the-tour-
 
 `check-tour` checks where steps land; these it can't, so confirm each against the tour:
 
-- Read every step as the newcomer. Each technical word is swapped for plain words or explained in that step or an
-  earlier one, and each step uses only ideas from earlier steps.
+- **Fresh reader:** you know the change too well to read the tour as the newcomer. If your agent supports subagents,
+  give one the tour file and the command that prints the diff, with the URL written out (`gh pr diff <PR URL>`), and
+  nothing from the conversation. Tell it that each step lands on `line` of `file`, to follow the steps in order and to
+  read the diff only where a step sends it. Ask for the change in at most five sentences, then, worst first, up to ten
+  words or ideas that blocked it most, every step that is false about its line or contradicts another step, and what
+  it would still ask before it approved. Pass: its five sentences match the change; each thing it lists is explained
+  in that step or an earlier one, replaced, or kept with a reason in your report to the user; and each question is
+  answered by a step or passed on in that report. Run it again after you add or reorder steps. Otherwise, read every
+  step as the newcomer yourself, looking only at the line it lands on: each technical word is swapped for plain words
+  or explained in that step or an earlier one, each step uses only ideas from earlier steps, and nothing a step says
+  about its line is false.
+- Each thing that two or more steps mention has one plain name in the tour, and no name stands for two things.
+- **Shown first** and **What changed first** hold.
+- Each "Tested in" names a file with a test that would fail if the step were false, and each Risk step's change after
+  merge without such a test is in the untested list of "Before you approve".
 - The first sentence of every step with a `file` says where the reader is, as "Each step" describes.
 - No two steps in a row start with the same two words.
 - No two steps in the same part could swap places without a sentence changing.
